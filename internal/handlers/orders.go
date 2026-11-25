@@ -7,10 +7,17 @@ import (
 	"github.com/Ypendiy/Restaurant/internal/models"
 )
 
+// GET /orders
 func (h *Handler) GetOrders(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, http.StatusOK, h.Store.Orders)
+	orders, err := h.Orders.GetOrders()
+	if err != nil {
+		writeServerError(w)
+		return
+	}
+	writeJSON(w, http.StatusOK, orders)
 }
 
+// POST /orders
 func (h *Handler) CreateOrder(w http.ResponseWriter, r *http.Request) {
 	var order models.Order
 	err := json.NewDecoder(r.Body).Decode(&order)
@@ -18,8 +25,10 @@ func (h *Handler) CreateOrder(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "неверный JSON")
 		return
 	}
-	if h.findTableIndex(order.TableID) == -1 {
-		writeError(w, http.StatusNotFound, "столик не найден")
+
+	_, err = h.Tables.GetTableByID(order.TableID)
+	if err != nil {
+		writeStorageError(w, err, "столик не найден")
 		return
 	}
 	if len(order.Items) == 0 {
@@ -27,12 +36,12 @@ func (h *Handler) CreateOrder(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Считаем итоговую стоимость по ценам из меню
+	// Считаем итоговую стоимость по ценам блюд из базы
 	total := 0.0
 	for _, item := range order.Items {
-		dish, found := h.findDish(item.DishID)
-		if !found {
-			writeError(w, http.StatusNotFound, "одно из блюд не найдено")
+		dish, err := h.Dishes.GetDishByID(item.DishID)
+		if err != nil {
+			writeStorageError(w, err, "одно из блюд не найдено")
 			return
 		}
 		if item.Quantity <= 0 {
@@ -42,14 +51,18 @@ func (h *Handler) CreateOrder(w http.ResponseWriter, r *http.Request) {
 		total = total + dish.Price*float64(item.Quantity)
 	}
 
-	order.ID = h.Store.NextOrderID
-	h.Store.NextOrderID++
 	order.Total = total
 	order.Status = "new"
-	h.Store.Orders = append(h.Store.Orders, order)
-	writeJSON(w, http.StatusCreated, order)
+
+	created, err := h.Orders.CreateOrder(order)
+	if err != nil {
+		writeServerError(w)
+		return
+	}
+	writeJSON(w, http.StatusCreated, created)
 }
 
+// PATCH /orders/{id}/status
 func (h *Handler) UpdateOrderStatus(w http.ResponseWriter, r *http.Request) {
 	id, err := getID(r)
 	if err != nil {
@@ -69,16 +82,15 @@ func (h *Handler) UpdateOrderStatus(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	for i := range h.Store.Orders {
-		if h.Store.Orders[i].ID == id {
-			h.Store.Orders[i].Status = req.Status
-			writeJSON(w, http.StatusOK, h.Store.Orders[i])
-			return
-		}
+	order, err := h.Orders.UpdateOrderStatus(id, req.Status)
+	if err != nil {
+		writeStorageError(w, err, "заказ не найден")
+		return
 	}
-	writeError(w, http.StatusNotFound, "заказ не найден")
+	writeJSON(w, http.StatusOK, order)
 }
 
+// DELETE /orders/{id}
 func (h *Handler) DeleteOrder(w http.ResponseWriter, r *http.Request) {
 	id, err := getID(r)
 	if err != nil {
@@ -86,16 +98,20 @@ func (h *Handler) DeleteOrder(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	for i, o := range h.Store.Orders {
-		if o.ID == id {
-			if o.Status != "new" && o.Status != "cancelled" {
-				writeError(w, http.StatusConflict, "удалить можно только заказ со статусом new или cancelled")
-				return
-			}
-			h.Store.Orders = append(h.Store.Orders[:i], h.Store.Orders[i+1:]...)
-			w.WriteHeader(http.StatusNoContent)
-			return
-		}
+	order, err := h.Orders.GetOrderByID(id)
+	if err != nil {
+		writeStorageError(w, err, "заказ не найден")
+		return
 	}
-	writeError(w, http.StatusNotFound, "заказ не найден")
+	if order.Status != "new" && order.Status != "cancelled" {
+		writeError(w, http.StatusConflict, "удалить можно только заказ со статусом new или cancelled")
+		return
+	}
+
+	err = h.Orders.DeleteOrder(id)
+	if err != nil {
+		writeServerError(w)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }

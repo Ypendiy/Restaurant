@@ -7,10 +7,17 @@ import (
 	"github.com/Ypendiy/Restaurant/internal/models"
 )
 
+// GET /dishes
 func (h *Handler) GetDishes(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, http.StatusOK, h.Store.Dishes)
+	dishes, err := h.Dishes.GetDishes()
+	if err != nil {
+		writeServerError(w)
+		return
+	}
+	writeJSON(w, http.StatusOK, dishes)
 }
 
+// POST /dishes
 func (h *Handler) CreateDish(w http.ResponseWriter, r *http.Request) {
 	var dish models.Dish
 	err := json.NewDecoder(r.Body).Decode(&dish)
@@ -23,12 +30,15 @@ func (h *Handler) CreateDish(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	dish.ID = h.Store.NextDishID
-	h.Store.NextDishID++
-	h.Store.Dishes = append(h.Store.Dishes, dish)
-	writeJSON(w, http.StatusCreated, dish)
+	created, err := h.Dishes.CreateDish(dish)
+	if err != nil {
+		writeServerError(w)
+		return
+	}
+	writeJSON(w, http.StatusCreated, created)
 }
 
+// DELETE /dishes/{id}
 func (h *Handler) DeleteDish(w http.ResponseWriter, r *http.Request) {
 	id, err := getID(r)
 	if err != nil {
@@ -36,12 +46,27 @@ func (h *Handler) DeleteDish(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	for i, d := range h.Store.Dishes {
-		if d.ID == id {
-			h.Store.Dishes = append(h.Store.Dishes[:i], h.Store.Dishes[i+1:]...)
-			w.WriteHeader(http.StatusNoContent)
-			return
-		}
+	_, err = h.Dishes.GetDishByID(id)
+	if err != nil {
+		writeStorageError(w, err, "блюдо не найдено")
+		return
 	}
-	writeError(w, http.StatusNotFound, "блюдо не найдено")
+
+	// Нельзя удалить блюдо, которое есть в заказах
+	used, err := h.Dishes.IsDishUsed(id)
+	if err != nil {
+		writeServerError(w)
+		return
+	}
+	if used {
+		writeError(w, http.StatusConflict, "блюдо есть в заказах, удалить нельзя")
+		return
+	}
+
+	err = h.Dishes.DeleteDish(id)
+	if err != nil {
+		writeServerError(w)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }

@@ -4,14 +4,23 @@ import (
 	"log"
 	"net/http"
 
+	"github.com/Ypendiy/Restaurant/internal/database"
 	"github.com/Ypendiy/Restaurant/internal/handlers"
 	"github.com/Ypendiy/Restaurant/internal/router"
 	"github.com/Ypendiy/Restaurant/internal/storage"
 )
 
 func main() {
-	store := storage.New()
-	h := handlers.New(store)
+	db := database.Connect()
+	database.Migrate(db)
+	database.Seed(db)
+
+	h := handlers.New(
+		storage.NewTableStorage(db),
+		storage.NewReservationStorage(db),
+		storage.NewDishStorage(db),
+		storage.NewOrderStorage(db),
+	)
 	r := router.New(h)
 
 	log.Println("Сервер запущен на http://localhost:8080")

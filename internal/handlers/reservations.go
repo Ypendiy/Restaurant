@@ -7,10 +7,17 @@ import (
 	"github.com/Ypendiy/Restaurant/internal/models"
 )
 
+// GET /reservations
 func (h *Handler) GetReservations(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, http.StatusOK, h.Store.Reservations)
+	reservations, err := h.Reservations.GetReservations()
+	if err != nil {
+		writeServerError(w)
+		return
+	}
+	writeJSON(w, http.StatusOK, reservations)
 }
 
+// POST /reservations
 func (h *Handler) CreateReservation(w http.ResponseWriter, r *http.Request) {
 	var res models.Reservation
 	err := json.NewDecoder(r.Body).Decode(&res)
@@ -23,27 +30,29 @@ func (h *Handler) CreateReservation(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	i := h.findTableIndex(res.TableID)
-	if i == -1 {
-		writeError(w, http.StatusNotFound, "столик не найден")
+	table, err := h.Tables.GetTableByID(res.TableID)
+	if err != nil {
+		writeStorageError(w, err, "столик не найден")
 		return
 	}
-	if res.Guests > h.Store.Tables[i].Seats {
+	if res.Guests > table.Seats {
 		writeError(w, http.StatusBadRequest, "гостей больше, чем мест за столиком")
 		return
 	}
-	if h.Store.Tables[i].Status != "free" {
+	if table.Status != "free" {
 		writeError(w, http.StatusConflict, "столик сейчас не свободен")
 		return
 	}
 
-	res.ID = h.Store.NextReservationID
-	h.Store.NextReservationID++
-	h.Store.Reservations = append(h.Store.Reservations, res)
-	h.Store.Tables[i].Status = "reserved"
-	writeJSON(w, http.StatusCreated, res)
+	created, err := h.Reservations.CreateReservation(res)
+	if err != nil {
+		writeServerError(w)
+		return
+	}
+	writeJSON(w, http.StatusCreated, created)
 }
 
+// DELETE /reservations/{id}
 func (h *Handler) DeleteReservation(w http.ResponseWriter, r *http.Request) {
 	id, err := getID(r)
 	if err != nil {
@@ -51,16 +60,10 @@ func (h *Handler) DeleteReservation(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	for i, res := range h.Store.Reservations {
-		if res.ID == id {
-			t := h.findTableIndex(res.TableID)
-			if t != -1 {
-				h.Store.Tables[t].Status = "free"
-			}
-			h.Store.Reservations = append(h.Store.Reservations[:i], h.Store.Reservations[i+1:]...)
-			w.WriteHeader(http.StatusNoContent)
-			return
-		}
+	err = h.Reservations.DeleteReservation(id)
+	if err != nil {
+		writeStorageError(w, err, "бронирование не найдено")
+		return
 	}
-	writeError(w, http.StatusNotFound, "бронирование не найдено")
+	w.WriteHeader(http.StatusNoContent)
 }

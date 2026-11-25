@@ -7,22 +7,23 @@ import (
 	"github.com/Ypendiy/Restaurant/internal/models"
 )
 
-func (h *Handler) GetTables(w http.ResponseWriter, r *http.Request) {
-	status := r.URL.Query().Get("status")
-	if status == "" {
-		writeJSON(w, http.StatusOK, h.Store.Tables)
-		return
-	}
-
-	result := []models.Table{}
-	for _, t := range h.Store.Tables {
-		if t.Status == status {
-			result = append(result, t)
-		}
-	}
-	writeJSON(w, http.StatusOK, result)
+func validTableStatus(s string) bool {
+	return s == "free" || s == "reserved" || s == "occupied"
 }
 
+// GET /tables и GET /tables?status=free
+func (h *Handler) GetTables(w http.ResponseWriter, r *http.Request) {
+	status := r.URL.Query().Get("status")
+
+	tables, err := h.Tables.GetTables(status)
+	if err != nil {
+		writeServerError(w)
+		return
+	}
+	writeJSON(w, http.StatusOK, tables)
+}
+
+// POST /tables
 func (h *Handler) CreateTable(w http.ResponseWriter, r *http.Request) {
 	var table models.Table
 	err := json.NewDecoder(r.Body).Decode(&table)
@@ -37,23 +38,30 @@ func (h *Handler) CreateTable(w http.ResponseWriter, r *http.Request) {
 	if table.Status == "" {
 		table.Status = "free"
 	}
-	if table.Status != "free" && table.Status != "reserved" && table.Status != "occupied" {
+	if !validTableStatus(table.Status) {
 		writeError(w, http.StatusBadRequest, "статус: free, reserved или occupied")
 		return
 	}
-	for _, t := range h.Store.Tables {
-		if t.Number == table.Number {
-			writeError(w, http.StatusConflict, "столик с таким номером уже есть")
-			return
-		}
+
+	exists, err := h.Tables.NumberExists(table.Number)
+	if err != nil {
+		writeServerError(w)
+		return
+	}
+	if exists {
+		writeError(w, http.StatusConflict, "столик с таким номером уже есть")
+		return
 	}
 
-	table.ID = h.Store.NextTableID
-	h.Store.NextTableID++
-	h.Store.Tables = append(h.Store.Tables, table)
-	writeJSON(w, http.StatusCreated, table)
+	created, err := h.Tables.CreateTable(table)
+	if err != nil {
+		writeServerError(w)
+		return
+	}
+	writeJSON(w, http.StatusCreated, created)
 }
 
+// DELETE /tables/{id}
 func (h *Handler) DeleteTable(w http.ResponseWriter, r *http.Request) {
 	id, err := getID(r)
 	if err != nil {
@@ -61,25 +69,37 @@ func (h *Handler) DeleteTable(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	i := h.findTableIndex(id)
-	if i == -1 {
-		writeError(w, http.StatusNotFound, "столик не найден")
+	_, err = h.Tables.GetTableByID(id)
+	if err != nil {
+		writeStorageError(w, err, "столик не найден")
 		return
 	}
 
-	for _, res := range h.Store.Reservations {
-		if res.TableID == id {
-			writeError(w, http.StatusConflict, "на столик есть бронирование")
-			return
-		}
+	// Нельзя удалить столик, на который есть бронь или заказ
+	has, err := h.Tables.HasReservations(id)
+	if err != nil {
+		writeServerError(w)
+		return
 	}
-	for _, o := range h.Store.Orders {
-		if o.TableID == id {
-			writeError(w, http.StatusConflict, "на столик есть заказ")
-			return
-		}
+	if has {
+		writeError(w, http.StatusConflict, "на столик есть бронирование")
+		return
 	}
 
-	h.Store.Tables = append(h.Store.Tables[:i], h.Store.Tables[i+1:]...)
+	has, err = h.Tables.HasOrders(id)
+	if err != nil {
+		writeServerError(w)
+		return
+	}
+	if has {
+		writeError(w, http.StatusConflict, "на столик есть заказ")
+		return
+	}
+
+	err = h.Tables.DeleteTable(id)
+	if err != nil {
+		writeServerError(w)
+		return
+	}
 	w.WriteHeader(http.StatusNoContent)
 }
