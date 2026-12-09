@@ -4,65 +4,65 @@ import (
 	"encoding/json"
 	"net/http"
 
-	"github.com/Ypendiy/Restaurant/internal/models"
+	"github.com/Ypendiy/Restaurant/internal/dto"
 )
 
-// GET /orders
+// GetOrders godoc
+// @Summary      Список заказов
+// @Tags         orders
+// @Produce      json
+// @Success      200  {array}   dto.OrderResponse
+// @Failure      500  {object}  dto.ErrorResponse
+// @Router       /orders [get]
 func (h *Handler) GetOrders(w http.ResponseWriter, r *http.Request) {
 	orders, err := h.Orders.GetOrders()
 	if err != nil {
-		writeServerError(w)
+		writeServiceError(w, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, orders)
 }
 
-// POST /orders
+// CreateOrder godoc
+// @Summary      Создать заказ
+// @Description  Сумма заказа рассчитывается автоматически по ценам блюд, статус при создании new
+// @Tags         orders
+// @Accept       json
+// @Produce      json
+// @Param        input  body      dto.OrderRequest  true  "Данные заказа"
+// @Success      201    {object}  dto.OrderResponse
+// @Failure      400    {object}  dto.ErrorResponse
+// @Failure      404    {object}  dto.ErrorResponse
+// @Failure      500    {object}  dto.ErrorResponse
+// @Router       /orders [post]
 func (h *Handler) CreateOrder(w http.ResponseWriter, r *http.Request) {
-	var order models.Order
-	err := json.NewDecoder(r.Body).Decode(&order)
+	var req dto.OrderRequest
+	err := json.NewDecoder(r.Body).Decode(&req)
 	if err != nil {
 		writeError(w, http.StatusBadRequest, "неверный JSON")
 		return
 	}
 
-	_, err = h.Tables.GetTableByID(order.TableID)
+	order, err := h.Orders.CreateOrder(req)
 	if err != nil {
-		writeStorageError(w, err, "столик не найден")
+		writeServiceError(w, err)
 		return
 	}
-	if len(order.Items) == 0 {
-		writeError(w, http.StatusBadRequest, "в заказе нет блюд")
-		return
-	}
-
-	// Считаем итоговую стоимость по ценам блюд из базы
-	total := 0.0
-	for _, item := range order.Items {
-		dish, err := h.Dishes.GetDishByID(item.DishID)
-		if err != nil {
-			writeStorageError(w, err, "одно из блюд не найдено")
-			return
-		}
-		if item.Quantity <= 0 {
-			writeError(w, http.StatusBadRequest, "количество должно быть больше 0")
-			return
-		}
-		total = total + dish.Price*float64(item.Quantity)
-	}
-
-	order.Total = total
-	order.Status = "new"
-
-	created, err := h.Orders.CreateOrder(order)
-	if err != nil {
-		writeServerError(w)
-		return
-	}
-	writeJSON(w, http.StatusCreated, created)
+	writeJSON(w, http.StatusCreated, order)
 }
 
-// PATCH /orders/{id}/status
+// UpdateOrderStatus godoc
+// @Summary      Сменить статус заказа
+// @Tags         orders
+// @Accept       json
+// @Produce      json
+// @Param        id     path      int                true  "ID заказа"
+// @Param        input  body      dto.StatusRequest  true  "Новый статус"
+// @Success      200    {object}  dto.OrderResponse
+// @Failure      400    {object}  dto.ErrorResponse
+// @Failure      404    {object}  dto.ErrorResponse
+// @Failure      500    {object}  dto.ErrorResponse
+// @Router       /orders/{id}/status [patch]
 func (h *Handler) UpdateOrderStatus(w http.ResponseWriter, r *http.Request) {
 	id, err := getID(r)
 	if err != nil {
@@ -70,27 +70,32 @@ func (h *Handler) UpdateOrderStatus(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var req models.StatusRequest
+	var req dto.StatusRequest
 	err = json.NewDecoder(r.Body).Decode(&req)
 	if err != nil {
 		writeError(w, http.StatusBadRequest, "неверный JSON")
 		return
 	}
-	if req.Status != "new" && req.Status != "cooking" && req.Status != "ready" &&
-		req.Status != "done" && req.Status != "cancelled" {
-		writeError(w, http.StatusBadRequest, "допустимые статусы: new, cooking, ready, done, cancelled")
-		return
-	}
 
-	order, err := h.Orders.UpdateOrderStatus(id, req.Status)
+	order, err := h.Orders.UpdateOrderStatus(id, req)
 	if err != nil {
-		writeStorageError(w, err, "заказ не найден")
+		writeServiceError(w, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, order)
 }
 
-// DELETE /orders/{id}
+// DeleteOrder godoc
+// @Summary      Удалить заказ
+// @Description  Удалить можно только заказ со статусом new или cancelled
+// @Tags         orders
+// @Param        id   path      int  true  "ID заказа"
+// @Success      204
+// @Failure      400  {object}  dto.ErrorResponse
+// @Failure      404  {object}  dto.ErrorResponse
+// @Failure      409  {object}  dto.ErrorResponse
+// @Failure      500  {object}  dto.ErrorResponse
+// @Router       /orders/{id} [delete]
 func (h *Handler) DeleteOrder(w http.ResponseWriter, r *http.Request) {
 	id, err := getID(r)
 	if err != nil {
@@ -98,19 +103,9 @@ func (h *Handler) DeleteOrder(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	order, err := h.Orders.GetOrderByID(id)
-	if err != nil {
-		writeStorageError(w, err, "заказ не найден")
-		return
-	}
-	if order.Status != "new" && order.Status != "cancelled" {
-		writeError(w, http.StatusConflict, "удалить можно только заказ со статусом new или cancelled")
-		return
-	}
-
 	err = h.Orders.DeleteOrder(id)
 	if err != nil {
-		writeServerError(w)
+		writeServiceError(w, err)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)

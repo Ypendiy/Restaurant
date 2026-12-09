@@ -1,47 +1,43 @@
 package models
 
 type Table struct {
-	ID     int    `json:"id" gorm:"primaryKey"`
-	Number int    `json:"number" gorm:"uniqueIndex;not null"`
-	Seats  int    `json:"seats" gorm:"not null"`
-	Status string `json:"status" gorm:"not null"`
+	ID     int    `gorm:"primaryKey"`
+	Number int    `gorm:"uniqueIndex;not null"`
+	Seats  int    `gorm:"not null"`
+	Status string `gorm:"not null"`
 }
 
 type Reservation struct {
-	ID           int    `json:"id" gorm:"primaryKey"`
-	TableID      int    `json:"table_id" gorm:"not null"`
-	Table        *Table `json:"table,omitempty"`
-	CustomerName string `json:"customer_name" gorm:"not null"`
-	Phone        string `json:"phone" gorm:"not null"`
-	DateTime     string `json:"date_time" gorm:"not null"`
-	Guests       int    `json:"guests" gorm:"not null"`
+	ID           int `gorm:"primaryKey"`
+	TableID      int `gorm:"not null"`
+	Table        *Table
+	CustomerName string `gorm:"not null"`
+	Phone        string `gorm:"not null"`
+	DateTime     string `gorm:"not null"`
+	Guests       int    `gorm:"not null"`
 }
 
 type Dish struct {
-	ID          int     `json:"id" gorm:"primaryKey"`
-	Name        string  `json:"name" gorm:"not null"`
-	Description string  `json:"description"`
-	Price       float64 `json:"price" gorm:"type:numeric(10,2);not null"`
-	Category    string  `json:"category"`
+	ID          int    `gorm:"primaryKey"`
+	Name        string `gorm:"not null"`
+	Description string
+	Price       float64 `gorm:"type:numeric(10,2);not null"`
+	Category    string
 }
 
 type Order struct {
-	ID      int         `json:"id" gorm:"primaryKey"`
-	TableID int         `json:"table_id" gorm:"not null"`
-	Table   *Table      `json:"table,omitempty"`
-	Items   []OrderItem `json:"items"`
-	Total   float64     `json:"total" gorm:"type:numeric(10,2)"`
-	Status  string      `json:"status" gorm:"not null"`
+	ID      int `gorm:"primaryKey"`
+	TableID int `gorm:"not null"`
+	Table   *Table
+	Items   []OrderItem
+	Total   float64 `gorm:"type:numeric(10,2)"`
+	Status  string  `gorm:"not null"`
 }
 
 type OrderItem struct {
-	ID       int   `json:"-" gorm:"primaryKey"`
-	OrderID  int   `json:"-" gorm:"not null"`
-	DishID   int   `json:"dish_id" gorm:"not null"`
-	Dish     *Dish `json:"dish,omitempty"`
-	Quantity int   `json:"quantity" gorm:"not null"`
-}
-
-type StatusRequest struct {
-	Status string `json:"status"`
+	ID       int `gorm:"primaryKey"`
+	OrderID  int `gorm:"not null"`
+	DishID   int `gorm:"not null"`
+	Dish     *Dish
+	Quantity int `gorm:"not null"`
 }

@@ -1,0 +1,564 @@
+basePath: /
+definitions:
+  dto.DishRequest:
+    properties:
+      category:
+        example: Десерты
+        type: string
+      description:
+        example: Классический итальянский десерт
+        type: string
+      name:
+        example: Тирамису
+        type: string
+      price:
+        example: 380
+        type: number
+    type: object
+  dto.DishResponse:
+    properties:
+      category:
+        example: Десерты
+        type: string
+      description:
+        example: Классический итальянский десерт
+        type: string
+      id:
+        example: 5
+        type: integer
+      name:
+        example: Тирамису
+        type: string
+      price:
+        example: 380
+        type: number
+    type: object
+  dto.ErrorResponse:
+    properties:
+      error:
+        example: столик не найден
+        type: string
+    type: object
+  dto.OrderItemRequest:
+    properties:
+      dish_id:
+        example: 1
+        type: integer
+      quantity:
+        example: 2
+        type: integer
+    type: object
+  dto.OrderItemResponse:
+    properties:
+      dish_id:
+        example: 1
+        type: integer
+      dish_name:
+        example: Цезарь с курицей
+        type: string
+      price:
+        example: 450
+        type: number
+      quantity:
+        example: 2
+        type: integer
+    type: object
+  dto.OrderRequest:
+    properties:
+      items:
+        items:
+          $ref: '#/definitions/dto.OrderItemRequest'
+        type: array
+      table_id:
+        example: 2
+        type: integer
+    type: object
+  dto.OrderResponse:
+    properties:
+      id:
+        example: 1
+        type: integer
+      items:
+        items:
+          $ref: '#/definitions/dto.OrderItemResponse'
+        type: array
+      status:
+        example: new
+        type: string
+      table_id:
+        example: 2
+        type: integer
+      total:
+        example: 1050
+        type: number
+    type: object
+  dto.ReservationRequest:
+    properties:
+      customer_name:
+        example: Иван Петров
+        type: string
+      date_time:
+        example: 2026-12-20 19:00
+        type: string
+      guests:
+        example: 3
+        type: integer
+      phone:
+        example: "+79001234567"
+        type: string
+      table_id:
+        example: 2
+        type: integer
+    type: object
+  dto.ReservationResponse:
+    properties:
+      customer_name:
+        example: Иван Петров
+        type: string
+      date_time:
+        example: 2026-12-20 19:00
+        type: string
+      guests:
+        example: 3
+        type: integer
+      id:
+        example: 1
+        type: integer
+      phone:
+        example: "+79001234567"
+        type: string
+      table:
+        $ref: '#/definitions/dto.TableResponse'
+      table_id:
+        example: 2
+        type: integer
+    type: object
+  dto.StatusRequest:
+    properties:
+      status:
+        enum:
+        - new
+        - cooking
+        - ready
+        - done
+        - cancelled
+        example: cooking
+        type: string
+    type: object
+  dto.TableRequest:
+    properties:
+      number:
+        example: 4
+        type: integer
+      seats:
+        example: 8
+        type: integer
+      status:
+        enum:
+        - free
+        - reserved
+        - occupied
+        example: free
+        type: string
+    type: object
+  dto.TableResponse:
+    properties:
+      id:
+        example: 1
+        type: integer
+      number:
+        example: 4
+        type: integer
+      seats:
+        example: 8
+        type: integer
+      status:
+        example: free
+        type: string
+    type: object
+host: localhost:8080
+info:
+  contact: {}
+  description: 'API информационной системы ресторана: столики, бронирования, блюда
+    и заказы.'
+  title: Restaurant API
+  version: "1.0"
+paths:
+  /dishes:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/dto.DishResponse'
+            type: array
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      summary: Список блюд
+      tags:
+      - dishes
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Данные блюда
+        in: body
+        name: input
+        required: true
+        schema:
+          $ref: '#/definitions/dto.DishRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/dto.DishResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      summary: Добавить блюдо
+      tags:
+      - dishes
+  /dishes/{id}:
+    delete:
+      description: Нельзя удалить блюдо, которое есть в заказах
+      parameters:
+      - description: ID блюда
+        in: path
+        name: id
+        required: true
+        type: integer
+      responses:
+        "204":
+          description: No Content
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      summary: Удалить блюдо
+      tags:
+      - dishes
+  /orders:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/dto.OrderResponse'
+            type: array
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      summary: Список заказов
+      tags:
+      - orders
+    post:
+      consumes:
+      - application/json
+      description: Сумма заказа рассчитывается автоматически по ценам блюд, статус
+        при создании new
+      parameters:
+      - description: Данные заказа
+        in: body
+        name: input
+        required: true
+        schema:
+          $ref: '#/definitions/dto.OrderRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/dto.OrderResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      summary: Создать заказ
+      tags:
+      - orders
+  /orders/{id}:
+    delete:
+      description: Удалить можно только заказ со статусом new или cancelled
+      parameters:
+      - description: ID заказа
+        in: path
+        name: id
+        required: true
+        type: integer
+      responses:
+        "204":
+          description: No Content
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      summary: Удалить заказ
+      tags:
+      - orders
+  /orders/{id}/status:
+    patch:
+      consumes:
+      - application/json
+      parameters:
+      - description: ID заказа
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Новый статус
+        in: body
+        name: input
+        required: true
+        schema:
+          $ref: '#/definitions/dto.StatusRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.OrderResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      summary: Сменить статус заказа
+      tags:
+      - orders
+  /reservations:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/dto.ReservationResponse'
+            type: array
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      summary: Список бронирований
+      tags:
+      - reservations
+    post:
+      consumes:
+      - application/json
+      description: Столик должен быть свободным, гостей не больше, чем мест. После
+        создания столик получает статус reserved
+      parameters:
+      - description: Данные бронирования
+        in: body
+        name: input
+        required: true
+        schema:
+          $ref: '#/definitions/dto.ReservationRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/dto.ReservationResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      summary: Создать бронирование
+      tags:
+      - reservations
+  /reservations/{id}:
+    delete:
+      description: Бронь удаляется, столик снова становится свободным
+      parameters:
+      - description: ID бронирования
+        in: path
+        name: id
+        required: true
+        type: integer
+      responses:
+        "204":
+          description: No Content
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      summary: Отменить бронирование
+      tags:
+      - reservations
+  /tables:
+    get:
+      description: Возвращает все столики. Можно отфильтровать по статусу, например
+        ?status=free
+      parameters:
+      - description: Статус столика
+        enum:
+        - free
+        - reserved
+        - occupied
+        in: query
+        name: status
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/dto.TableResponse'
+            type: array
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      summary: Список столиков
+      tags:
+      - tables
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Данные столика
+        in: body
+        name: input
+        required: true
+        schema:
+          $ref: '#/definitions/dto.TableRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/dto.TableResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      summary: Добавить столик
+      tags:
+      - tables
+  /tables/{id}:
+    delete:
+      description: Нельзя удалить столик, на который есть бронирование или заказ
+      parameters:
+      - description: ID столика
+        in: path
+        name: id
+        required: true
+        type: integer
+      responses:
+        "204":
+          description: No Content
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      summary: Удалить столик
+      tags:
+      - tables
+swagger: "2.0"

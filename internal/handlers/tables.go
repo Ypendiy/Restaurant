@@ -4,64 +4,68 @@ import (
 	"encoding/json"
 	"net/http"
 
-	"github.com/Ypendiy/Restaurant/internal/models"
+	"github.com/Ypendiy/Restaurant/internal/dto"
 )
 
-func validTableStatus(s string) bool {
-	return s == "free" || s == "reserved" || s == "occupied"
-}
-
-// GET /tables и GET /tables?status=free
+// GetTables godoc
+// @Summary      Список столиков
+// @Description  Возвращает все столики. Можно отфильтровать по статусу, например ?status=free
+// @Tags         tables
+// @Produce      json
+// @Param        status  query     string  false  "Статус столика"  Enums(free, reserved, occupied)
+// @Success      200     {array}   dto.TableResponse
+// @Failure      400     {object}  dto.ErrorResponse
+// @Failure      500     {object}  dto.ErrorResponse
+// @Router       /tables [get]
 func (h *Handler) GetTables(w http.ResponseWriter, r *http.Request) {
 	status := r.URL.Query().Get("status")
 
 	tables, err := h.Tables.GetTables(status)
 	if err != nil {
-		writeServerError(w)
+		writeServiceError(w, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, tables)
 }
 
-// POST /tables
+// CreateTable godoc
+// @Summary      Добавить столик
+// @Tags         tables
+// @Accept       json
+// @Produce      json
+// @Param        input  body      dto.TableRequest  true  "Данные столика"
+// @Success      201    {object}  dto.TableResponse
+// @Failure      400    {object}  dto.ErrorResponse
+// @Failure      409    {object}  dto.ErrorResponse
+// @Failure      500    {object}  dto.ErrorResponse
+// @Router       /tables [post]
 func (h *Handler) CreateTable(w http.ResponseWriter, r *http.Request) {
-	var table models.Table
-	err := json.NewDecoder(r.Body).Decode(&table)
+	var req dto.TableRequest
+	err := json.NewDecoder(r.Body).Decode(&req)
 	if err != nil {
 		writeError(w, http.StatusBadRequest, "неверный JSON")
 		return
 	}
-	if table.Number <= 0 || table.Seats <= 0 {
-		writeError(w, http.StatusBadRequest, "номер и количество мест должны быть больше 0")
-		return
-	}
-	if table.Status == "" {
-		table.Status = "free"
-	}
-	if !validTableStatus(table.Status) {
-		writeError(w, http.StatusBadRequest, "статус: free, reserved или occupied")
-		return
-	}
 
-	exists, err := h.Tables.NumberExists(table.Number)
+	table, err := h.Tables.CreateTable(req)
 	if err != nil {
-		writeServerError(w)
+		writeServiceError(w, err)
 		return
 	}
-	if exists {
-		writeError(w, http.StatusConflict, "столик с таким номером уже есть")
-		return
-	}
-
-	created, err := h.Tables.CreateTable(table)
-	if err != nil {
-		writeServerError(w)
-		return
-	}
-	writeJSON(w, http.StatusCreated, created)
+	writeJSON(w, http.StatusCreated, table)
 }
 
-// DELETE /tables/{id}
+// DeleteTable godoc
+// @Summary      Удалить столик
+// @Description  Нельзя удалить столик, на который есть бронирование или заказ
+// @Tags         tables
+// @Param        id   path      int  true  "ID столика"
+// @Success      204
+// @Failure      400  {object}  dto.ErrorResponse
+// @Failure      404  {object}  dto.ErrorResponse
+// @Failure      409  {object}  dto.ErrorResponse
+// @Failure      500  {object}  dto.ErrorResponse
+// @Router       /tables/{id} [delete]
 func (h *Handler) DeleteTable(w http.ResponseWriter, r *http.Request) {
 	id, err := getID(r)
 	if err != nil {
@@ -69,36 +73,9 @@ func (h *Handler) DeleteTable(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	_, err = h.Tables.GetTableByID(id)
-	if err != nil {
-		writeStorageError(w, err, "столик не найден")
-		return
-	}
-
-	// Нельзя удалить столик, на который есть бронь или заказ
-	has, err := h.Tables.HasReservations(id)
-	if err != nil {
-		writeServerError(w)
-		return
-	}
-	if has {
-		writeError(w, http.StatusConflict, "на столик есть бронирование")
-		return
-	}
-
-	has, err = h.Tables.HasOrders(id)
-	if err != nil {
-		writeServerError(w)
-		return
-	}
-	if has {
-		writeError(w, http.StatusConflict, "на столик есть заказ")
-		return
-	}
-
 	err = h.Tables.DeleteTable(id)
 	if err != nil {
-		writeServerError(w)
+		writeServiceError(w, err)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)

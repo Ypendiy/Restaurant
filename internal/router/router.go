@@ -3,12 +3,17 @@ package router
 import (
 	"github.com/Ypendiy/Restaurant/internal/handlers"
 	"github.com/gorilla/mux"
+	httpSwagger "github.com/swaggo/http-swagger"
 )
 
+// New связывает адреса и HTTP-методы с обработчиками
 func New(h *handlers.Handler) *mux.Router {
 	r := mux.NewRouter()
 
-	// Столики
+	// Swagger UI: http://localhost:8080/swagger/index.html
+	r.PathPrefix("/swagger/").Handler(httpSwagger.WrapHandler)
+
+	// Столики (фильтр: GET /tables?status=free)
 	r.HandleFunc("/tables", h.GetTables).Methods("GET")
 	r.HandleFunc("/tables", h.CreateTable).Methods("POST")
 	r.HandleFunc("/tables/{id}", h.DeleteTable).Methods("DELETE")

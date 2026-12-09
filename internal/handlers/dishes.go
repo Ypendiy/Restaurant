@@ -4,41 +4,62 @@ import (
 	"encoding/json"
 	"net/http"
 
-	"github.com/Ypendiy/Restaurant/internal/models"
+	"github.com/Ypendiy/Restaurant/internal/dto"
 )
 
-// GET /dishes
+// GetDishes godoc
+// @Summary      Список блюд
+// @Tags         dishes
+// @Produce      json
+// @Success      200  {array}   dto.DishResponse
+// @Failure      500  {object}  dto.ErrorResponse
+// @Router       /dishes [get]
 func (h *Handler) GetDishes(w http.ResponseWriter, r *http.Request) {
 	dishes, err := h.Dishes.GetDishes()
 	if err != nil {
-		writeServerError(w)
+		writeServiceError(w, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, dishes)
 }
 
-// POST /dishes
+// CreateDish godoc
+// @Summary      Добавить блюдо
+// @Tags         dishes
+// @Accept       json
+// @Produce      json
+// @Param        input  body      dto.DishRequest  true  "Данные блюда"
+// @Success      201    {object}  dto.DishResponse
+// @Failure      400    {object}  dto.ErrorResponse
+// @Failure      500    {object}  dto.ErrorResponse
+// @Router       /dishes [post]
 func (h *Handler) CreateDish(w http.ResponseWriter, r *http.Request) {
-	var dish models.Dish
-	err := json.NewDecoder(r.Body).Decode(&dish)
+	var req dto.DishRequest
+	err := json.NewDecoder(r.Body).Decode(&req)
 	if err != nil {
 		writeError(w, http.StatusBadRequest, "неверный JSON")
 		return
 	}
-	if dish.Name == "" || dish.Price <= 0 {
-		writeError(w, http.StatusBadRequest, "укажите название и цену больше 0")
-		return
-	}
 
-	created, err := h.Dishes.CreateDish(dish)
+	dish, err := h.Dishes.CreateDish(req)
 	if err != nil {
-		writeServerError(w)
+		writeServiceError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusCreated, created)
+	writeJSON(w, http.StatusCreated, dish)
 }
 
-// DELETE /dishes/{id}
+// DeleteDish godoc
+// @Summary      Удалить блюдо
+// @Description  Нельзя удалить блюдо, которое есть в заказах
+// @Tags         dishes
+// @Param        id   path      int  true  "ID блюда"
+// @Success      204
+// @Failure      400  {object}  dto.ErrorResponse
+// @Failure      404  {object}  dto.ErrorResponse
+// @Failure      409  {object}  dto.ErrorResponse
+// @Failure      500  {object}  dto.ErrorResponse
+// @Router       /dishes/{id} [delete]
 func (h *Handler) DeleteDish(w http.ResponseWriter, r *http.Request) {
 	id, err := getID(r)
 	if err != nil {
@@ -46,26 +67,9 @@ func (h *Handler) DeleteDish(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	_, err = h.Dishes.GetDishByID(id)
-	if err != nil {
-		writeStorageError(w, err, "блюдо не найдено")
-		return
-	}
-
-	// Нельзя удалить блюдо, которое есть в заказах
-	used, err := h.Dishes.IsDishUsed(id)
-	if err != nil {
-		writeServerError(w)
-		return
-	}
-	if used {
-		writeError(w, http.StatusConflict, "блюдо есть в заказах, удалить нельзя")
-		return
-	}
-
 	err = h.Dishes.DeleteDish(id)
 	if err != nil {
-		writeServerError(w)
+		writeServiceError(w, err)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)

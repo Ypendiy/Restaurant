@@ -2,27 +2,27 @@ package handlers
 
 import (
 	"encoding/json"
-	"errors"
 	"net/http"
 	"strconv"
 
-	"github.com/Ypendiy/Restaurant/internal/storage"
+	"github.com/Ypendiy/Restaurant/internal/dto"
+	"github.com/Ypendiy/Restaurant/internal/service"
 	"github.com/gorilla/mux"
 )
 
-// Handler хранит хранилища, через которые обработчики работают с данными
+// Handler хранит сервисы, через которые обработчики выполняют операции
 type Handler struct {
-	Tables       *storage.TableStorage
-	Reservations *storage.ReservationStorage
-	Dishes       *storage.DishStorage
-	Orders       *storage.OrderStorage
+	Tables       *service.TableService
+	Reservations *service.ReservationService
+	Dishes       *service.DishService
+	Orders       *service.OrderService
 }
 
 func New(
-	tables *storage.TableStorage,
-	reservations *storage.ReservationStorage,
-	dishes *storage.DishStorage,
-	orders *storage.OrderStorage,
+	tables *service.TableService,
+	reservations *service.ReservationService,
+	dishes *service.DishService,
+	orders *service.OrderService,
 ) *Handler {
 	return &Handler{
 		Tables:       tables,
@@ -41,21 +41,27 @@ func writeJSON(w http.ResponseWriter, status int, data interface{}) {
 
 // writeError отправляет ошибку в виде {"error": "текст"}
 func writeError(w http.ResponseWriter, status int, message string) {
-	writeJSON(w, status, map[string]string{"error": message})
+	writeJSON(w, status, dto.ErrorResponse{Error: message})
 }
 
-// writeServerError отвечает 500, если что-то пошло не так в базе данных
-func writeServerError(w http.ResponseWriter) {
-	writeError(w, http.StatusInternalServerError, "ошибка базы данных")
-}
-
-// writeStorageError: если запись не найдена, отвечает 404, иначе 500
-func writeStorageError(w http.ResponseWriter, err error, notFoundMessage string) {
-	if errors.Is(err, storage.ErrNotFound) {
-		writeError(w, http.StatusNotFound, notFoundMessage)
+// writeServiceError выбирает HTTP-код по виду ошибки из сервиса
+func writeServiceError(w http.ResponseWriter, err error) {
+	appErr, ok := err.(*service.AppError)
+	if !ok {
+		writeError(w, http.StatusInternalServerError, "внутренняя ошибка сервера")
 		return
 	}
-	writeServerError(w)
+
+	status := http.StatusInternalServerError
+	switch appErr.Kind {
+	case service.KindInvalid:
+		status = http.StatusBadRequest
+	case service.KindNotFound:
+		status = http.StatusNotFound
+	case service.KindConflict:
+		status = http.StatusConflict
+	}
+	writeError(w, status, appErr.Message)
 }
 
 // getID достаёт число {id} из адреса запроса
