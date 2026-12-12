@@ -64,3 +64,14 @@ func (s *TableStorage) HasOrders(id int) (bool, error) {
 func (s *TableStorage) DeleteTable(id int) error {
 	return s.db.Delete(&models.Table{}, id).Error
 }
+
+// UpdateTableStatus меняет статус столика
+func (s *TableStorage) UpdateTableStatus(id int, status string) (models.Table, error) {
+	table, err := s.GetTableByID(id)
+	if err != nil {
+		return table, err
+	}
+
+	err = s.db.Model(&table).Update("status", status).Error
+	return table, err
+}

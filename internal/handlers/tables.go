@@ -5,7 +5,17 @@ import (
 	"net/http"
 
 	"github.com/Ypendiy/Restaurant/internal/dto"
+	"github.com/Ypendiy/Restaurant/internal/service"
 )
+
+// TableHandler обрабатывает запросы, связанные со столиками
+type TableHandler struct {
+	svc *service.TableService
+}
+
+func NewTableHandler(svc *service.TableService) *TableHandler {
+	return &TableHandler{svc: svc}
+}
 
 // GetTables godoc
 // @Summary      Список столиков
@@ -17,10 +27,10 @@ import (
 // @Failure      400     {object}  dto.ErrorResponse
 // @Failure      500     {object}  dto.ErrorResponse
 // @Router       /tables [get]
-func (h *Handler) GetTables(w http.ResponseWriter, r *http.Request) {
+func (h *TableHandler) GetTables(w http.ResponseWriter, r *http.Request) {
 	status := r.URL.Query().Get("status")
 
-	tables, err := h.Tables.GetTables(status)
+	tables, err := h.svc.GetTables(status)
 	if err != nil {
 		writeServiceError(w, err)
 		return
@@ -39,7 +49,7 @@ func (h *Handler) GetTables(w http.ResponseWriter, r *http.Request) {
 // @Failure      409    {object}  dto.ErrorResponse
 // @Failure      500    {object}  dto.ErrorResponse
 // @Router       /tables [post]
-func (h *Handler) CreateTable(w http.ResponseWriter, r *http.Request) {
+func (h *TableHandler) CreateTable(w http.ResponseWriter, r *http.Request) {
 	var req dto.TableRequest
 	err := json.NewDecoder(r.Body).Decode(&req)
 	if err != nil {
@@ -47,12 +57,48 @@ func (h *Handler) CreateTable(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	table, err := h.Tables.CreateTable(req)
+	table, err := h.svc.CreateTable(req)
 	if err != nil {
 		writeServiceError(w, err)
 		return
 	}
 	writeJSON(w, http.StatusCreated, table)
+}
+
+// UpdateTableStatus godoc
+// @Summary      Сменить статус столика
+// @Description  Вручную можно поставить free (если на столик нет броней) или occupied. Статус reserved ставится автоматически при создании бронирования
+// @Tags         tables
+// @Accept       json
+// @Produce      json
+// @Param        id     path      int                     true  "ID столика"
+// @Param        input  body      dto.TableStatusRequest  true  "Новый статус"
+// @Success      200    {object}  dto.TableResponse
+// @Failure      400    {object}  dto.ErrorResponse
+// @Failure      404    {object}  dto.ErrorResponse
+// @Failure      409    {object}  dto.ErrorResponse
+// @Failure      500    {object}  dto.ErrorResponse
+// @Router       /tables/{id}/status [patch]
+func (h *TableHandler) UpdateTableStatus(w http.ResponseWriter, r *http.Request) {
+	id, err := getID(r)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "id должен быть числом")
+		return
+	}
+
+	var req dto.TableStatusRequest
+	err = json.NewDecoder(r.Body).Decode(&req)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "неверный JSON")
+		return
+	}
+
+	table, err := h.svc.UpdateTableStatus(id, req)
+	if err != nil {
+		writeServiceError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, table)
 }
 
 // DeleteTable godoc
@@ -66,14 +112,14 @@ func (h *Handler) CreateTable(w http.ResponseWriter, r *http.Request) {
 // @Failure      409  {object}  dto.ErrorResponse
 // @Failure      500  {object}  dto.ErrorResponse
 // @Router       /tables/{id} [delete]
-func (h *Handler) DeleteTable(w http.ResponseWriter, r *http.Request) {
+func (h *TableHandler) DeleteTable(w http.ResponseWriter, r *http.Request) {
 	id, err := getID(r)
 	if err != nil {
 		writeError(w, http.StatusBadRequest, "id должен быть числом")
 		return
 	}
 
-	err = h.Tables.DeleteTable(id)
+	err = h.svc.DeleteTable(id)
 	if err != nil {
 		writeServiceError(w, err)
 		return

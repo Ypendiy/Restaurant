@@ -88,3 +88,7 @@ type OrderResponse struct {
 type StatusRequest struct {
 	Status string `json:"status" example:"cooking" enums:"new,cooking,ready,done,cancelled"`
 }
+
+type TableStatusRequest struct {
+	Status string `json:"status" example:"occupied" enums:"free,occupied"`
+}

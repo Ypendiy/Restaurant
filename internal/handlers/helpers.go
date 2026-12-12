@@ -10,28 +10,6 @@ import (
 	"github.com/gorilla/mux"
 )
 
-// Handler хранит сервисы, через которые обработчики выполняют операции
-type Handler struct {
-	Tables       *service.TableService
-	Reservations *service.ReservationService
-	Dishes       *service.DishService
-	Orders       *service.OrderService
-}
-
-func New(
-	tables *service.TableService,
-	reservations *service.ReservationService,
-	dishes *service.DishService,
-	orders *service.OrderService,
-) *Handler {
-	return &Handler{
-		Tables:       tables,
-		Reservations: reservations,
-		Dishes:       dishes,
-		Orders:       orders,
-	}
-}
-
 // writeJSON отправляет ответ в формате JSON с нужным кодом статуса
 func writeJSON(w http.ResponseWriter, status int, data interface{}) {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")

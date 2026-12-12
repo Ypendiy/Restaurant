@@ -5,7 +5,17 @@ import (
 	"net/http"
 
 	"github.com/Ypendiy/Restaurant/internal/dto"
+	"github.com/Ypendiy/Restaurant/internal/service"
 )
+
+// OrderHandler обрабатывает запросы, связанные с заказами
+type OrderHandler struct {
+	svc *service.OrderService
+}
+
+func NewOrderHandler(svc *service.OrderService) *OrderHandler {
+	return &OrderHandler{svc: svc}
+}
 
 // GetOrders godoc
 // @Summary      Список заказов
@@ -14,8 +24,8 @@ import (
 // @Success      200  {array}   dto.OrderResponse
 // @Failure      500  {object}  dto.ErrorResponse
 // @Router       /orders [get]
-func (h *Handler) GetOrders(w http.ResponseWriter, r *http.Request) {
-	orders, err := h.Orders.GetOrders()
+func (h *OrderHandler) GetOrders(w http.ResponseWriter, r *http.Request) {
+	orders, err := h.svc.GetOrders()
 	if err != nil {
 		writeServiceError(w, err)
 		return
@@ -35,7 +45,7 @@ func (h *Handler) GetOrders(w http.ResponseWriter, r *http.Request) {
 // @Failure      404    {object}  dto.ErrorResponse
 // @Failure      500    {object}  dto.ErrorResponse
 // @Router       /orders [post]
-func (h *Handler) CreateOrder(w http.ResponseWriter, r *http.Request) {
+func (h *OrderHandler) CreateOrder(w http.ResponseWriter, r *http.Request) {
 	var req dto.OrderRequest
 	err := json.NewDecoder(r.Body).Decode(&req)
 	if err != nil {
@@ -43,7 +53,7 @@ func (h *Handler) CreateOrder(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	order, err := h.Orders.CreateOrder(req)
+	order, err := h.svc.CreateOrder(req)
 	if err != nil {
 		writeServiceError(w, err)
 		return
@@ -63,7 +73,7 @@ func (h *Handler) CreateOrder(w http.ResponseWriter, r *http.Request) {
 // @Failure      404    {object}  dto.ErrorResponse
 // @Failure      500    {object}  dto.ErrorResponse
 // @Router       /orders/{id}/status [patch]
-func (h *Handler) UpdateOrderStatus(w http.ResponseWriter, r *http.Request) {
+func (h *OrderHandler) UpdateOrderStatus(w http.ResponseWriter, r *http.Request) {
 	id, err := getID(r)
 	if err != nil {
 		writeError(w, http.StatusBadRequest, "id должен быть числом")
@@ -77,7 +87,7 @@ func (h *Handler) UpdateOrderStatus(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	order, err := h.Orders.UpdateOrderStatus(id, req)
+	order, err := h.svc.UpdateOrderStatus(id, req)
 	if err != nil {
 		writeServiceError(w, err)
 		return
@@ -96,14 +106,14 @@ func (h *Handler) UpdateOrderStatus(w http.ResponseWriter, r *http.Request) {
 // @Failure      409  {object}  dto.ErrorResponse
 // @Failure      500  {object}  dto.ErrorResponse
 // @Router       /orders/{id} [delete]
-func (h *Handler) DeleteOrder(w http.ResponseWriter, r *http.Request) {
+func (h *OrderHandler) DeleteOrder(w http.ResponseWriter, r *http.Request) {
 	id, err := getID(r)
 	if err != nil {
 		writeError(w, http.StatusBadRequest, "id должен быть числом")
 		return
 	}
 
-	err = h.Orders.DeleteOrder(id)
+	err = h.svc.DeleteOrder(id)
 	if err != nil {
 		writeServiceError(w, err)
 		return

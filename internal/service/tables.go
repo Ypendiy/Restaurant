@@ -94,3 +94,33 @@ func (s *TableService) DeleteTable(id int) error {
 
 	return s.tables.DeleteTable(id)
 }
+
+func (s *TableService) UpdateTableStatus(id int, req dto.TableStatusRequest) (dto.TableResponse, error) {
+	if !validTableStatus(req.Status) {
+		return dto.TableResponse{}, invalid("статус: free или occupied")
+	}
+	if req.Status == "reserved" {
+		return dto.TableResponse{}, invalid("статус reserved ставится автоматически при создании бронирования")
+	}
+
+	_, err := s.tables.GetTableByID(id)
+	if err != nil {
+		return dto.TableResponse{}, fromStorage(err, "столик не найден")
+	}
+
+	if req.Status == "free" {
+		has, err := s.tables.HasReservations(id)
+		if err != nil {
+			return dto.TableResponse{}, err
+		}
+		if has {
+			return dto.TableResponse{}, conflict("на столик есть бронирование, сначала отмените его")
+		}
+	}
+
+	table, err := s.tables.UpdateTableStatus(id, req.Status)
+	if err != nil {
+		return dto.TableResponse{}, err
+	}
+	return toTableResponse(table), nil
+}

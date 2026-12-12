@@ -5,7 +5,17 @@ import (
 	"net/http"
 
 	"github.com/Ypendiy/Restaurant/internal/dto"
+	"github.com/Ypendiy/Restaurant/internal/service"
 )
+
+// DishHandler обрабатывает запросы, связанные с блюдами
+type DishHandler struct {
+	svc *service.DishService
+}
+
+func NewDishHandler(svc *service.DishService) *DishHandler {
+	return &DishHandler{svc: svc}
+}
 
 // GetDishes godoc
 // @Summary      Список блюд
@@ -14,8 +24,8 @@ import (
 // @Success      200  {array}   dto.DishResponse
 // @Failure      500  {object}  dto.ErrorResponse
 // @Router       /dishes [get]
-func (h *Handler) GetDishes(w http.ResponseWriter, r *http.Request) {
-	dishes, err := h.Dishes.GetDishes()
+func (h *DishHandler) GetDishes(w http.ResponseWriter, r *http.Request) {
+	dishes, err := h.svc.GetDishes()
 	if err != nil {
 		writeServiceError(w, err)
 		return
@@ -33,7 +43,7 @@ func (h *Handler) GetDishes(w http.ResponseWriter, r *http.Request) {
 // @Failure      400    {object}  dto.ErrorResponse
 // @Failure      500    {object}  dto.ErrorResponse
 // @Router       /dishes [post]
-func (h *Handler) CreateDish(w http.ResponseWriter, r *http.Request) {
+func (h *DishHandler) CreateDish(w http.ResponseWriter, r *http.Request) {
 	var req dto.DishRequest
 	err := json.NewDecoder(r.Body).Decode(&req)
 	if err != nil {
@@ -41,7 +51,7 @@ func (h *Handler) CreateDish(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	dish, err := h.Dishes.CreateDish(req)
+	dish, err := h.svc.CreateDish(req)
 	if err != nil {
 		writeServiceError(w, err)
 		return
@@ -60,14 +70,14 @@ func (h *Handler) CreateDish(w http.ResponseWriter, r *http.Request) {
 // @Failure      409  {object}  dto.ErrorResponse
 // @Failure      500  {object}  dto.ErrorResponse
 // @Router       /dishes/{id} [delete]
-func (h *Handler) DeleteDish(w http.ResponseWriter, r *http.Request) {
+func (h *DishHandler) DeleteDish(w http.ResponseWriter, r *http.Request) {
 	id, err := getID(r)
 	if err != nil {
 		writeError(w, http.StatusBadRequest, "id должен быть числом")
 		return
 	}
 
-	err = h.Dishes.DeleteDish(id)
+	err = h.svc.DeleteDish(id)
 	if err != nil {
 		writeServiceError(w, err)
 		return

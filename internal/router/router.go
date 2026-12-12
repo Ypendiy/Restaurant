@@ -6,33 +6,37 @@ import (
 	httpSwagger "github.com/swaggo/http-swagger"
 )
 
-// New связывает адреса и HTTP-методы с обработчиками
-func New(h *handlers.Handler) *mux.Router {
+func New(
+	tables *handlers.TableHandler,
+	reservations *handlers.ReservationHandler,
+	dishes *handlers.DishHandler,
+	orders *handlers.OrderHandler,
+) *mux.Router {
 	r := mux.NewRouter()
 
-	// Swagger UI: http://localhost:8080/swagger/index.html
 	r.PathPrefix("/swagger/").Handler(httpSwagger.WrapHandler)
 
-	// Столики (фильтр: GET /tables?status=free)
-	r.HandleFunc("/tables", h.GetTables).Methods("GET")
-	r.HandleFunc("/tables", h.CreateTable).Methods("POST")
-	r.HandleFunc("/tables/{id}", h.DeleteTable).Methods("DELETE")
+	// Столики
+	r.HandleFunc("/tables", tables.GetTables).Methods("GET")
+	r.HandleFunc("/tables", tables.CreateTable).Methods("POST")
+	r.HandleFunc("/tables/{id}/status", tables.UpdateTableStatus).Methods("PATCH")
+	r.HandleFunc("/tables/{id}", tables.DeleteTable).Methods("DELETE")
 
 	// Бронирования
-	r.HandleFunc("/reservations", h.GetReservations).Methods("GET")
-	r.HandleFunc("/reservations", h.CreateReservation).Methods("POST")
-	r.HandleFunc("/reservations/{id}", h.DeleteReservation).Methods("DELETE")
+	r.HandleFunc("/reservations", reservations.GetReservations).Methods("GET")
+	r.HandleFunc("/reservations", reservations.CreateReservation).Methods("POST")
+	r.HandleFunc("/reservations/{id}", reservations.DeleteReservation).Methods("DELETE")
 
 	// Блюда
-	r.HandleFunc("/dishes", h.GetDishes).Methods("GET")
-	r.HandleFunc("/dishes", h.CreateDish).Methods("POST")
-	r.HandleFunc("/dishes/{id}", h.DeleteDish).Methods("DELETE")
+	r.HandleFunc("/dishes", dishes.GetDishes).Methods("GET")
+	r.HandleFunc("/dishes", dishes.CreateDish).Methods("POST")
+	r.HandleFunc("/dishes/{id}", dishes.DeleteDish).Methods("DELETE")
 
 	// Заказы
-	r.HandleFunc("/orders", h.GetOrders).Methods("GET")
-	r.HandleFunc("/orders", h.CreateOrder).Methods("POST")
-	r.HandleFunc("/orders/{id}/status", h.UpdateOrderStatus).Methods("PATCH")
-	r.HandleFunc("/orders/{id}", h.DeleteOrder).Methods("DELETE")
+	r.HandleFunc("/orders", orders.GetOrders).Methods("GET")
+	r.HandleFunc("/orders", orders.CreateOrder).Methods("POST")
+	r.HandleFunc("/orders/{id}/status", orders.UpdateOrderStatus).Methods("PATCH")
+	r.HandleFunc("/orders/{id}", orders.DeleteOrder).Methods("DELETE")
 
 	return r
 }

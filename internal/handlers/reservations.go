@@ -5,7 +5,17 @@ import (
 	"net/http"
 
 	"github.com/Ypendiy/Restaurant/internal/dto"
+	"github.com/Ypendiy/Restaurant/internal/service"
 )
+
+// ReservationHandler обрабатывает запросы, связанные с бронированиями
+type ReservationHandler struct {
+	svc *service.ReservationService
+}
+
+func NewReservationHandler(svc *service.ReservationService) *ReservationHandler {
+	return &ReservationHandler{svc: svc}
+}
 
 // GetReservations godoc
 // @Summary      Список бронирований
@@ -14,8 +24,8 @@ import (
 // @Success      200  {array}   dto.ReservationResponse
 // @Failure      500  {object}  dto.ErrorResponse
 // @Router       /reservations [get]
-func (h *Handler) GetReservations(w http.ResponseWriter, r *http.Request) {
-	reservations, err := h.Reservations.GetReservations()
+func (h *ReservationHandler) GetReservations(w http.ResponseWriter, r *http.Request) {
+	reservations, err := h.svc.GetReservations()
 	if err != nil {
 		writeServiceError(w, err)
 		return
@@ -36,7 +46,7 @@ func (h *Handler) GetReservations(w http.ResponseWriter, r *http.Request) {
 // @Failure      409    {object}  dto.ErrorResponse
 // @Failure      500    {object}  dto.ErrorResponse
 // @Router       /reservations [post]
-func (h *Handler) CreateReservation(w http.ResponseWriter, r *http.Request) {
+func (h *ReservationHandler) CreateReservation(w http.ResponseWriter, r *http.Request) {
 	var req dto.ReservationRequest
 	err := json.NewDecoder(r.Body).Decode(&req)
 	if err != nil {
@@ -44,7 +54,7 @@ func (h *Handler) CreateReservation(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	res, err := h.Reservations.CreateReservation(req)
+	res, err := h.svc.CreateReservation(req)
 	if err != nil {
 		writeServiceError(w, err)
 		return
@@ -62,14 +72,14 @@ func (h *Handler) CreateReservation(w http.ResponseWriter, r *http.Request) {
 // @Failure      404  {object}  dto.ErrorResponse
 // @Failure      500  {object}  dto.ErrorResponse
 // @Router       /reservations/{id} [delete]
-func (h *Handler) DeleteReservation(w http.ResponseWriter, r *http.Request) {
+func (h *ReservationHandler) DeleteReservation(w http.ResponseWriter, r *http.Request) {
 	id, err := getID(r)
 	if err != nil {
 		writeError(w, http.StatusBadRequest, "id должен быть числом")
 		return
 	}
 
-	err = h.Reservations.DeleteReservation(id)
+	err = h.svc.DeleteReservation(id)
 	if err != nil {
 		writeServiceError(w, err)
 		return

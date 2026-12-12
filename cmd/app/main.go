@@ -34,9 +34,13 @@ func main() {
 	dishService := service.NewDishService(dishStorage)
 	orderService := service.NewOrderService(tableStorage, dishStorage, orderStorage)
 
-	// Слой обработчиков (HTTP)
-	h := handlers.New(tableService, reservationService, dishService, orderService)
-	r := router.New(h)
+	// Слой обработчиков (HTTP): у каждой сущности свой обработчик
+	tableHandler := handlers.NewTableHandler(tableService)
+	reservationHandler := handlers.NewReservationHandler(reservationService)
+	dishHandler := handlers.NewDishHandler(dishService)
+	orderHandler := handlers.NewOrderHandler(orderService)
+
+	r := router.New(tableHandler, reservationHandler, dishHandler, orderHandler)
 
 	log.Println("Сервер запущен на http://localhost:8080")
 	log.Println("Swagger: http://localhost:8080/swagger/index.html")
